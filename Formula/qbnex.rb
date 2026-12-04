@@ -31,6 +31,8 @@ class Qbnex < Formula
   end
 
   test do
+    out = Utils.popen_read("#{bin}/qb --version 2>&1")
+    odie "exit #{$CHILD_STATUS.exitstatus}: #{out}"
     assert_match version.to_s, shell_output("#{bin}/qb --version")
     (testpath/"hello.bas").write "PRINT \"hello\"\n"
     system bin/"qb", "hello.bas", "-o", "hello"
