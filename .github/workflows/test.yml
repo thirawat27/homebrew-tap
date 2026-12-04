@@ -1,0 +1,38 @@
+name: Test cask
+
+on:
+  push:
+    paths:
+      - 'Casks/**'
+      - '.github/workflows/test.yml'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tap this checkout
+        run: |
+          tap="$(brew --repository)/Library/Taps/thirawat27/homebrew-tap"
+          mkdir -p "$(dirname "$tap")"
+          rm -rf "$tap"
+          ln -s "$GITHUB_WORKSPACE" "$tap"
+
+      - name: Style and audit
+        run: |
+          brew style thirawat27/tap/champ
+          brew audit --cask --strict thirawat27/tap/champ
+
+      - name: Install and uninstall
+        run: |
+          brew install --cask thirawat27/tap/champ
+          test -d /Applications/CHAMP.app
+          defaults read /Applications/CHAMP.app/Contents/Info.plist CFBundleShortVersionString
+          brew uninstall --cask champ
