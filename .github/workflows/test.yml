@@ -1,41 +1,93 @@
-name: Test cask
+name: Test packages
 
-# Installs the cask the way the README tells users to, from this repository on
-# GitHub, on both Apple Silicon and Intel runners.
+# Installs each package the way the README tells users to, from this repository
+# on GitHub, on both Apple Silicon and Intel, then styles, audits and removes it.
+# A push tests the casks and formulae it changed; run it by hand to test some or
+# all of them.
 
 on:
   push:
     branches: [main]
     paths:
       - 'Casks/**'
+      - 'Formula/**'
       - '.github/workflows/test.yml'
   workflow_dispatch:
+    inputs:
+      packages:
+        description: Files to test, space separated (empty = every package)
+        required: false
+        default: ''
 
 jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.list.outputs.packages }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: list
+        env:
+          INPUT: ${{ inputs.packages }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          all="$(ls Casks/*.rb Formula/*.rb 2>/dev/null || true)"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            files="${INPUT:-$all}"
+          elif git cat-file -e "$BEFORE" 2>/dev/null \
+               && ! git diff --name-only "$BEFORE" HEAD | grep -qx '.github/workflows/test.yml'; then
+            files="$(git diff --name-only --diff-filter=AM "$BEFORE" HEAD -- 'Casks/*.rb' 'Formula/*.rb')"
+          else
+            files="$all"
+          fi
+          json="$(printf '%s\n' $files | grep -E '^(Casks|Formula)/[^/]+\.rb$' | jq -R . | jq -sc .)"
+          echo "Testing: $json"
+          echo "packages=$json" >> "$GITHUB_OUTPUT"
+
   install:
+    needs: list
+    if: needs.list.outputs.packages != '[]'
     strategy:
       fail-fast: false
       matrix:
+        package: ${{ fromJSON(needs.list.outputs.packages) }}
         os: [macos-15, macos-15-intel]
+    name: ${{ matrix.package }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    env:
+      FILE: ${{ matrix.package }}
     steps:
       - name: Install as a user would
         run: |
+          token="$(basename "$FILE" .rb)"
+          if [[ "$FILE" == Casks/* ]]; then kind=--cask; else kind=--formula; fi
+          echo "TOKEN=$token" >> "$GITHUB_ENV"
+          echo "KIND=$kind" >> "$GITHUB_ENV"
           brew update --quiet
           brew tap thirawat27/tap
-          if ! brew install --cask thirawat27/tap/champ 2> >(tee install.err >&2); then
+          if ! brew install "$kind" "thirawat27/tap/$token" 2> >(tee install.err >&2); then
             grep -q "untrusted tap" install.err || exit 1
             echo "::warning::This Homebrew needs 'brew trust thirawat27/tap' before the install"
             brew trust thirawat27/tap
-            brew install --cask thirawat27/tap/champ
+            brew install "$kind" "thirawat27/tap/$token"
           fi
-          test -d /Applications/CHAMP.app
-          defaults read /Applications/CHAMP.app/Contents/Info.plist CFBundleShortVersionString
+          brew list "$kind" "$token"
+
+      - name: Run the formula's test block
+        if: env.KIND == '--formula'
+        run: brew test "thirawat27/tap/$TOKEN"
 
       - name: Style and audit
         run: |
-          brew style thirawat27/tap/champ
-          brew audit --cask --strict thirawat27/tap/champ
+          brew style "thirawat27/tap/$TOKEN"
+          brew audit "$KIND" --strict "thirawat27/tap/$TOKEN"
 
       - name: Uninstall
-        run: brew uninstall --cask --zap champ
+        run: |
+          if [ "$KIND" = --cask ]; then
+            brew uninstall --cask --zap "$TOKEN"
+          else
+            brew uninstall --formula "$TOKEN"
+          fi

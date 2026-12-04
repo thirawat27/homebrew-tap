@@ -1,43 +1,101 @@
-name: Follow CHAMP releases
+name: Follow upstream releases
+
+# Every cask in Casks/ and formula in Formula/ with a livecheck block follows its
+# upstream releases: brew livecheck finds the newest version, brew bump-*-pr
+# --write-only rewrites the version and every SHA-256, and test.yml installs the
+# packages that changed. Packages are bumped one at a time, so one that fails
+# does not hold the others back. Adding a package needs no change here.
 
 on:
   schedule:
     - cron: '35 */6 * * *'
   workflow_dispatch:
+    inputs:
+      push:
+        description: Commit and push the bumps (off = only show the diff)
+        type: boolean
+        default: true
 
 permissions:
   contents: write
   actions: write
 
 concurrency:
-  group: update-cask
+  group: update-tap
   cancel-in-progress: false
 
 jobs:
   update:
-    runs-on: ubuntu-latest
+    runs-on: macos-15
+    env:
+      HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_FROM_API: '1'
     steps:
       - uses: actions/checkout@v4
 
-      - name: Point the cask at the latest release
-        id: bump
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Tap this checkout
         run: |
-          version="$(bash .github/scripts/update-champ.sh)"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          brew update --quiet
+          tap="$(brew --repository)/Library/Taps/thirawat27/homebrew-tap"
+          rm -rf "$tap"
+          mkdir -p "$(dirname "$tap")"
+          git clone --quiet "$GITHUB_WORKSPACE" "$tap"
+          echo "TAP_DIR=$tap" >> "$GITHUB_ENV"
+
+      - name: Bump every outdated package
+        id: bump
+        run: |
+          brew livecheck --tap thirawat27/tap --json --quiet > livecheck.json || true
+          cat livecheck.json
+          failed=""
+          changed=""
+          : > bumps.txt
+          while IFS=$'\t' read -r kind token latest; do
+            [ -n "$token" ] || continue
+            echo "::group::$kind $token -> $latest"
+            if [ "$kind" = cask ]; then
+              cmd=(brew bump-cask-pr --write-only --no-audit --no-style --no-browse --version "$latest" "thirawat27/tap/$token")
+              file="Casks/$token.rb"
+            else
+              cmd=(brew bump-formula-pr --write-only --no-audit --no-browse --version "$latest" "thirawat27/tap/$token")
+              file="Formula/$token.rb"
+            fi
+            if "${cmd[@]}" && ! git -C "$TAP_DIR" diff --quiet -- "$file"; then
+              cp "$TAP_DIR/$file" "$file"
+              git -C "$TAP_DIR" checkout -- "$file"
+              changed="$changed $file"
+              echo "$file $latest" >> bumps.txt
+            else
+              echo "::error::Could not bump $token to $latest"
+              failed="$failed $token"
+            fi
+            echo "::endgroup::"
+          done < <(jq -r '.[] | select(.version.outdated == true)
+                     | [(if .cask then "cask" else "formula" end), (.cask // .formula), .version.latest] | @tsv' livecheck.json)
+          git diff
+          echo "changed=${changed# }" >> "$GITHUB_OUTPUT"
+          echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
 
       - name: Commit
-        if: steps.bump.outputs.version != ''
+        if: steps.bump.outputs.changed != '' && (github.event_name == 'schedule' || inputs.push)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Casks/champ.rb
-          git commit -m "champ ${{ steps.bump.outputs.version }}"
+          while read -r file version; do
+            git add "$file"
+            git commit -m "$(basename "$file" .rb) $version"
+          done < bumps.txt
           git push
 
-      - name: Test the new cask
-        if: steps.bump.outputs.version != ''
+      - name: Test the bumped packages
+        if: steps.bump.outputs.changed != '' && (github.event_name == 'schedule' || inputs.push)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run test.yml --ref main
+        run: gh workflow run test.yml --ref main -f packages="${{ steps.bump.outputs.changed }}"
+
+      - name: Fail when a package could not be bumped
+        if: steps.bump.outputs.failed != ''
+        run: |
+          echo "::error::Not bumped: ${{ steps.bump.outputs.failed }}"
+          exit 1
