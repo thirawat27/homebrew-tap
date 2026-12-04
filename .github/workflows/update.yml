@@ -53,7 +53,7 @@ jobs:
           failed=""
           changed=""
           : > bumps.txt
-          while IFS=$'\t' read -r kind token latest; do
+          while IFS=$'\t' read -r kind token latest current; do
             [ -n "$token" ] || continue
             echo "::group::$kind $token -> $latest"
             if [ "$kind" = cask ]; then
@@ -63,7 +63,11 @@ jobs:
               cmd=(brew bump-formula-pr --write-only --no-audit --no-browse --version "$latest" "thirawat27/tap/$token")
               file="Formula/$token.rb"
             fi
-            if "${cmd[@]}" && ! git -C "$TAP_DIR" diff --quiet -- "$file"; then
+            # A formula with a different download per platform has no single url for brew to
+            # rewrite, so scripts/bump-urls.sh does it.
+            if { "${cmd[@]}" || { [ "$kind" = formula ] \
+                   && bash "$GITHUB_WORKSPACE/scripts/bump-urls.sh" "$TAP_DIR/$file" "$current" "$latest"; }; } \
+               && ! git -C "$TAP_DIR" diff --quiet -- "$file"; then
               cp "$TAP_DIR/$file" "$file"
               git -C "$TAP_DIR" checkout -- "$file"
               changed="$changed $file"
@@ -74,7 +78,7 @@ jobs:
             fi
             echo "::endgroup::"
           done < <(jq -r '.[] | select(.version.outdated == true)
-                     | [(if .cask then "cask" else "formula" end), (.cask // .formula), .version.latest] | @tsv' livecheck.json)
+                     | [(if .cask then "cask" else "formula" end), (.cask // .formula), .version.latest, .version.current] | @tsv' livecheck.json)
           git diff
           echo "changed=${changed# }" >> "$GITHUB_OUTPUT"
           echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
