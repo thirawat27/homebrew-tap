@@ -41,6 +41,8 @@ jobs:
           rm -rf "$tap"
           mkdir -p "$(dirname "$tap")"
           git clone --quiet "$GITHUB_WORKSPACE" "$tap"
+          # Newer Homebrew refuses to load a tap it did not add itself until it is trusted.
+          if brew commands --quiet | grep -qx trust; then brew trust thirawat27/tap; fi
           echo "TAP_DIR=$tap" >> "$GITHUB_ENV"
 
       - name: Bump every outdated package
@@ -48,6 +50,8 @@ jobs:
         run: |
           brew livecheck --tap thirawat27/tap --json --quiet > livecheck.json || true
           cat livecheck.json
+          jq -e 'type == "array" and length > 0' livecheck.json > /dev/null \
+            || { echo "::error::brew livecheck returned nothing"; exit 1; }
           failed=""
           changed=""
           : > bumps.txt
