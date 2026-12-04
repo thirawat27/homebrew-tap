@@ -1,11 +1,14 @@
 name: Test cask
 
+# Installs the cask the way the README tells users to, from this repository on
+# GitHub, on both Apple Silicon and Intel runners.
+
 on:
   push:
+    branches: [main]
     paths:
       - 'Casks/**'
       - '.github/workflows/test.yml'
-  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -16,23 +19,23 @@ jobs:
         os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Tap this checkout
+      - name: Install as a user would
         run: |
-          tap="$(brew --repository)/Library/Taps/thirawat27/homebrew-tap"
-          mkdir -p "$(dirname "$tap")"
-          rm -rf "$tap"
-          ln -s "$GITHUB_WORKSPACE" "$tap"
+          brew update --quiet
+          brew tap thirawat27/tap
+          if ! brew install --cask thirawat27/tap/champ 2> >(tee install.err >&2); then
+            grep -q "untrusted tap" install.err || exit 1
+            echo "::warning::This Homebrew needs 'brew trust thirawat27/tap' before the install"
+            brew trust thirawat27/tap
+            brew install --cask thirawat27/tap/champ
+          fi
+          test -d /Applications/CHAMP.app
+          defaults read /Applications/CHAMP.app/Contents/Info.plist CFBundleShortVersionString
 
       - name: Style and audit
         run: |
           brew style thirawat27/tap/champ
           brew audit --cask --strict thirawat27/tap/champ
 
-      - name: Install and uninstall
-        run: |
-          brew install --cask thirawat27/tap/champ
-          test -d /Applications/CHAMP.app
-          defaults read /Applications/CHAMP.app/Contents/Info.plist CFBundleShortVersionString
-          brew uninstall --cask champ
+      - name: Uninstall
+        run: brew uninstall --cask --zap champ
