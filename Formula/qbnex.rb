@@ -32,11 +32,15 @@ class Qbnex < Formula
   end
 
   test do
-    out = Utils.popen_read("#{bin}/qb --version 2>&1")
-    odie "exit #{$CHILD_STATUS.exitstatus}: #{out} | #{(bin/"qb").read} | #{Dir[libexec/"*"].map { |f| File.basename(f) }.join(",")}"
-    assert_match version.to_s, shell_output("#{bin}/qb --version")
+    # qb builds in a target/ folder inside its own folder, which the test sandbox does not
+    # let it write to in the Cellar. So the test runs a copy of the release in testpath.
+    # (A normal install is user-owned and writable.)
+    cp_r libexec, testpath/"qbnex"
+    qb = testpath/"qbnex/qb"
+    assert_match version.to_s, shell_output("#{qb} --version")
     (testpath/"hello.bas").write "PRINT \"hello\"\n"
-    system bin/"qb", "hello.bas", "-o", "hello"
+    system qb, "hello.bas", "-o", "hello"
     assert_equal "hello", shell_output("./hello").strip
+    assert_path_exists bin/"qb"
   end
 end
