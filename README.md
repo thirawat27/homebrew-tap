@@ -9,7 +9,8 @@ Apple Silicon or Intel.
 ## Install
 
 ```sh
-brew install --cask thirawat27/tap/champ
+brew tap thirawat27/tap
+brew install --cask champ
 ```
 
 CHAMP is not notarized by Apple: the first time you open it, go to **System Settings → Privacy &
