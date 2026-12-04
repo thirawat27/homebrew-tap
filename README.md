@@ -16,6 +16,7 @@ brew tap thirawat27/tap
 | Package | Install | What it is |
 | --- | --- | --- |
 | [CHAMP](https://github.com/thirawat27/CHAMP) | `brew install --cask champ` | Local PHP web development stack (Caddy, PHP-FPM, MySQL or PostgreSQL). macOS 15 or newer, Apple Silicon or Intel. |
+| [QBNex](https://github.com/thirawat27/QBNex) | `brew install thirawat27/tap/qbnex` | QBasic and QB64 compatible compiler and toolchain written in Rust (`qb`, `qbnex`, formatter, language server, debug adapter). Apple Silicon macOS and x86_64 Linux. |
 
 Update everything with `brew upgrade`. Apps that update themselves (such as CHAMP) can also be
 updated from inside the app.

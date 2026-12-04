@@ -59,7 +59,20 @@ jobs:
     env:
       FILE: ${{ matrix.package }}
     steps:
+      # A package that says depends_on arch: :arm64 is not built for Intel, so the Intel
+      # runner has nothing to test for it.
+      - name: Skip a package this runner is not built for
+        run: |
+          echo "SKIP=false" >> "$GITHUB_ENV"
+          if [ "$(uname -m)" = x86_64 ] \
+             && curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/${FILE}" \
+                | grep -q 'depends_on arch: :arm64'; then
+            echo "::notice::$FILE is Apple Silicon only; nothing to test on Intel"
+            echo "SKIP=true" >> "$GITHUB_ENV"
+          fi
+
       - name: Install as a user would
+        if: env.SKIP != 'true'
         run: |
           token="$(basename "$FILE" .rb)"
           if [[ "$FILE" == Casks/* ]]; then kind=--cask; else kind=--formula; fi
@@ -76,15 +89,17 @@ jobs:
           brew list "$kind" "$token"
 
       - name: Run the formula's test block
-        if: env.KIND == '--formula'
+        if: env.SKIP != 'true' && env.KIND == '--formula'
         run: brew test "thirawat27/tap/$TOKEN"
 
       - name: Style and audit
+        if: env.SKIP != 'true'
         run: |
           brew style "thirawat27/tap/$TOKEN"
           brew audit "$KIND" --strict "thirawat27/tap/$TOKEN"
 
       - name: Uninstall
+        if: env.SKIP != 'true'
         run: |
           if [ "$KIND" = --cask ]; then
             brew uninstall --cask --zap "$TOKEN"
