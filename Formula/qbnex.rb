@@ -4,23 +4,27 @@ class Qbnex < Formula
   version "2.0.0"
   license "GPL-3.0-or-later"
 
+  livecheck do
+    url :homepage
+    strategy :github_latest
+  end
+
   on_macos do
     depends_on arch: :arm64
 
-    url "https://github.com/thirawat27/QBNex/releases/download/v#{version}/qbnex_v#{version}_osx.tar.gz"
-    sha256 "20ea430c8caffd4d615332bedfbd2d25508f2f0bb33e486d237444b7895db9d2"
+    on_arm do
+      url "https://github.com/thirawat27/QBNex/releases/download/v#{version}/qbnex_v#{version}_osx.tar.gz"
+      sha256 "20ea430c8caffd4d615332bedfbd2d25508f2f0bb33e486d237444b7895db9d2"
+    end
   end
 
   on_linux do
     depends_on arch: :x86_64
 
-    url "https://github.com/thirawat27/QBNex/releases/download/v#{version}/qbnex_v#{version}_lnx.tar.gz"
-    sha256 "e7a33828b19748fa7b6f508b1814731ebae62a7a19d063d5a52c3e97b8e19641"
-  end
-
-  livecheck do
-    url :homepage
-    strategy :github_latest
+    on_intel do
+      url "https://github.com/thirawat27/QBNex/releases/download/v#{version}/qbnex_v#{version}_lnx.tar.gz"
+      sha256 "e7a33828b19748fa7b6f508b1814731ebae62a7a19d063d5a52c3e97b8e19641"
+    end
   end
 
   def install
