@@ -40,6 +40,8 @@ class Qbnex < Formula
     assert_match version.to_s, shell_output("#{qb} --version")
     (testpath/"hello.bas").write "PRINT \"hello\"\n"
     system qb, "hello.bas", "-o", "hello"
+    out = Utils.popen_read("timeout 20 ./hello 2>&1; echo rc=$?; ls -la hello")
+    odie out
     assert_equal "hello", shell_output("./hello").strip
     assert_path_exists bin/"qb"
   end
