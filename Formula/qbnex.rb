@@ -24,15 +24,14 @@ class Qbnex < Formula
   end
 
   def install
-    # The compiler finds its standard library and runner next to itself, so the whole
-    # release folder stays together and only the commands are linked into bin.
+    # The compiler finds its standard library and runner next to its own executable, and
+    # on macOS that path is not resolved through a symlink. So the release folder stays
+    # together in libexec and bin gets small launchers that run the real files from there.
     libexec.install Dir["*"]
-    %w[qb qbnex qb-fmt qb-lsp qb-dap].each { |tool| bin.install_symlink libexec/tool }
+    %w[qb qbnex qb-fmt qb-lsp qb-dap].each { |tool| bin.write_exec_script libexec/tool }
   end
 
   test do
-    out = Utils.popen_read("#{bin}/qb --version 2>&1")
-    odie "exit #{$CHILD_STATUS.exitstatus}: #{out}"
     assert_match version.to_s, shell_output("#{bin}/qb --version")
     (testpath/"hello.bas").write "PRINT \"hello\"\n"
     system bin/"qb", "hello.bas", "-o", "hello"
