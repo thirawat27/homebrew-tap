@@ -30,13 +30,11 @@ jobs:
     env:
       HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
       HOMEBREW_NO_AUTO_UPDATE: '1'
-      HOMEBREW_NO_INSTALL_FROM_API: '1'
     steps:
       - uses: actions/checkout@v4
 
       - name: Tap this checkout
         run: |
-          brew update --quiet
           tap="$(brew --repository)/Library/Taps/thirawat27/homebrew-tap"
           rm -rf "$tap"
           mkdir -p "$(dirname "$tap")"
