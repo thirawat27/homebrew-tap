@@ -31,7 +31,19 @@ class Qbnex < Formula
     # on macOS that path is not resolved through a symlink. So the release folder stays
     # together in libexec and bin gets small launchers that run the real files from there.
     libexec.install Dir["*"]
-    %w[qb qbnex qb-fmt qb-lsp qb-dap].each { |tool| bin.write_exec_script libexec/tool }
+    %w[qb qbnex qb-fmt qb-lsp qb-dap qbit].each do |tool|
+      # qbit, the package manager, is in the releases after 2.2.0
+      bin.write_exec_script libexec/tool if (libexec/tool).exist?
+    end
+  end
+
+  def caveats
+    <<~EOS
+      qbit installs QBNex packages (qbit install ai). They are kept in
+      ~/Library/Application Support/QBNex/packages on macOS and
+      ~/.local/share/qbnex/packages on Linux, outside Homebrew, so they stay
+      when QBNex is upgraded or uninstalled.
+    EOS
   end
 
   test do
