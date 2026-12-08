@@ -39,7 +39,7 @@ class Qbnex < Formula
 
   def caveats
     <<~EOS
-      qbit installs QBNex packages (qbit install ai). They are kept in
+      qbit installs QBNex packages (qbit install mlkit). They are kept in
       ~/Library/Application Support/QBNex/packages on macOS and
       ~/.local/share/qbnex/packages on Linux, outside Homebrew, so they stay
       when QBNex is upgraded or uninstalled.
