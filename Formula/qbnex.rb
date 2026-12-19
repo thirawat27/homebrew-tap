@@ -12,8 +12,8 @@ class Qbnex < Formula
     depends_on arch: :arm64
 
     on_arm do
-      url "https://github.com/thirawat27/QBNex/releases/download/v2.5.0/qbnex_v2.5.0_osx.tar.gz"
-      sha256 "8346246c00e45453fe0e808a82d42a4721befccb8144826be35cb7ebb9b3db53"
+      url "https://github.com/thirawat27/QBNex/releases/download/v2.6.0/qbnex_v2.6.0_osx.tar.gz"
+      sha256 "0eb481fe6afa0751d85285994238952b5b7319bfa362655160518a3d5bf28ee7"
     end
   end
 
@@ -21,8 +21,8 @@ class Qbnex < Formula
     depends_on arch: :x86_64
 
     on_intel do
-      url "https://github.com/thirawat27/QBNex/releases/download/v2.5.0/qbnex_v2.5.0_lnx.tar.gz"
-      sha256 "37f3bab9b5aee80c3557a8148ea5262e47c215e635a68bc5fb59ef3922f496f3"
+      url "https://github.com/thirawat27/QBNex/releases/download/v2.6.0/qbnex_v2.6.0_lnx.tar.gz"
+      sha256 "c0ac36a19979b0ca6b897f8cf17f314f1f2087fb443223113e0470616dbbc229"
     end
   end
 
