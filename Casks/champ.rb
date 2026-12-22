@@ -1,9 +1,9 @@
 cask "champ" do
   arch arm: "Apple-Silicon", intel: "Intel"
 
-  version "2.4.2"
-  sha256 arm:   "74db964bf231b23488816dc974a2b9eae4fee587af375843ff5ac80f249a48d7",
-         intel: "81e64dacd52641d1787353ee72feff15cc6fef76099346998021e6714a4a786a"
+  version "2.5.0"
+  sha256 arm:   "4b4bf6747792fc25b158db36627e5d873590159b970a8810b9a9d86b63e99415",
+         intel: "66cf90c98e353bc97136b76123911b27ced14c21229b45a4dbe058d3a421288f"
 
   url "https://github.com/thirawat27/CHAMP/releases/download/v#{version}/CHAMP_#{version}_macOS_#{arch}.dmg"
   name "CHAMP"
